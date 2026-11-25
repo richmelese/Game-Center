@@ -288,7 +288,7 @@ export function AdminShell<T extends string>({
               </label>
               <span className="hidden lg:block">{bell(false)}</span>
               <a
-                href="/"
+                href="./#/"
                 target="_blank"
                 rel="noreferrer"
                 className="btn h-10 shrink-0 whitespace-nowrap rounded-xl bg-gradient-to-r from-leaf-600 to-leaf-700 px-4 py-0 text-white shadow-md shadow-leaf-700/25 hover:from-leaf-700 hover:to-leaf-800"

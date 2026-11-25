@@ -56,7 +56,7 @@ export function GameArt({
   image?: string | null;
 }) {
   const [missing, setMissing] = useState(false);
-  const src = image ?? `/games/${slug}.png`;
+  const src = image ?? `./games/${slug}.png`;
   const remote = Boolean(image);
 
   if (missing) {

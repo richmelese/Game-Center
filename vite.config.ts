@@ -4,6 +4,7 @@ import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
 
 export default defineConfig({
+  base: './', // relative asset paths, required for the telebirr mini app package
   plugins: [react(), tailwindcss()],
   resolve: {
     alias: {
@@ -15,5 +16,8 @@ export default defineConfig({
   },
   preview: {
     port: 3000,
+  },
+  build: {
+    outDir: 'dist', // matches "Build Directory" in the mini app portal
   },
 });
