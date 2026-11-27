@@ -1,11 +1,11 @@
 import { Smartphone } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { AppShell, ErrorNote } from '@/components/AppShell';
 import { JourneyProgress } from '@/components/JourneySteps';
-import { api } from '@/lib/api';
+import { api, telebirrSignIn } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
-import { isInSuperApp, requestTelebirrAuthToken } from '@/lib/telebirr-bridge';
+import { isInSuperApp } from '@/lib/telebirr-bridge';
 import type { User } from '@/lib/types';
 
 type Session = { user: User };
@@ -31,20 +31,24 @@ export default function LoginPage() {
     if (ready && user) navigate(next, { replace: true });
   }, [ready, user, next, navigate]);
 
-  // Inside the telebirr SuperApp: sign in silently with the host app's token.
-  useEffect(() => {
-    if (!isInSuperApp()) return;
+  // Inside the telebirr SuperApp the only login is telebirr's own token — no phone/OTP form.
+  const inSuperApp = isInSuperApp();
+  const signInWithTelebirr = useCallback(() => {
     setBusy(true);
-    requestTelebirrAuthToken()
-      .then(async (authToken) => {
-        if (!authToken) return;
-        const s = await api<Session>('/auth/telebirr', { body: { authToken } });
-        signIn(s.user);
+    setError('');
+    telebirrSignIn()
+      .then((u) => {
+        if (!u) throw new Error('telebirr did not confirm your account. Please try again.');
+        signIn(u);
         navigate(next, { replace: true });
       })
-      .catch((e) => setError(e.message))
+      .catch((e: Error) => setError(e.message))
       .finally(() => setBusy(false));
   }, [signIn, navigate, next]);
+
+  useEffect(() => {
+    if (inSuperApp) signInWithTelebirr();
+  }, [inSuperApp, signInWithTelebirr]);
 
   async function sendCode(e: React.FormEvent) {
     e.preventDefault();
@@ -73,6 +77,27 @@ export default function LoginPage() {
       setError((err as Error).message);
       setBusy(false);
     }
+  }
+
+  if (inSuperApp) {
+    return (
+      <AppShell title="Log in">
+        <div className="card mt-4 p-5 text-center">
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-brand-50 text-brand-600">
+            <Smartphone className="h-6 w-6" aria-hidden />
+          </div>
+          <h1 className="mt-3 text-xl font-bold text-slate-900">
+            {busy ? 'Signing in with telebirr…' : 'Sign in with telebirr'}
+          </h1>
+          {error && <div className="mt-3 text-left"><ErrorNote message={error} /></div>}
+          {!busy && (
+            <button className="btn-primary mt-5 w-full" onClick={signInWithTelebirr}>
+              Try again
+            </button>
+          )}
+        </div>
+      </AppShell>
+    );
   }
 
   return (

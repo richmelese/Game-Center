@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useState } from 'react';
-import { api } from './api';
+import { api, clearSession } from './api';
 import type { User } from './types';
 
 interface AuthState {
@@ -17,7 +17,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [ready, setReady] = useState(false);
 
   // The session cookie is httpOnly, so JS can't check for it directly — just ask
-  // the API and treat a 401 as "not logged in".
+  // the API and treat a 401 as "not logged in". Inside the telebirr SuperApp, api()
+  // answers that 401 by signing in through telebirr first, so the user arrives logged in.
   const refresh = useCallback(async () => {
     try {
       setUser(await api<User>('/auth/me'));
@@ -36,6 +37,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const signOut = useCallback(() => {
     api('/auth/logout', { method: 'POST' }).catch(() => undefined);
+    clearSession();
     setUser(null);
   }, []);
 
