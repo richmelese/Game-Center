@@ -60,15 +60,24 @@ createServer(async (req, res) => {
   const safePath = normalize(urlPath).replace(/^(\.\.[/\\])+/, '');
   let filePath = join(DIST, safePath);
 
+  // index.html must always be re-checked, or a WebView (e.g. the telebirr SuperApp) keeps
+  // running an old build; the hashed files under /assets/ never change, so cache them hard.
+  const NO_CACHE = 'no-cache, must-revalidate';
+  const cacheFor = (p) =>
+    p.startsWith(join(DIST, 'assets')) ? 'public, max-age=31536000, immutable' : NO_CACHE;
+
   try {
     let body = await readFile(filePath);
-    res.writeHead(200, { 'Content-Type': MIME[extname(filePath)] ?? 'application/octet-stream' });
+    res.writeHead(200, {
+      'Content-Type': MIME[extname(filePath)] ?? 'application/octet-stream',
+      'Cache-Control': cacheFor(filePath),
+    });
     res.end(body);
   } catch {
     // client-side routing: unknown paths fall back to index.html
     try {
       const body = await readFile(join(DIST, 'index.html'));
-      res.writeHead(200, { 'Content-Type': MIME['.html'] });
+      res.writeHead(200, { 'Content-Type': MIME['.html'], 'Cache-Control': NO_CACHE });
       res.end(body);
     } catch {
       res.writeHead(404);
