@@ -14,6 +14,25 @@ declare global {
 
 export const isInSuperApp = () => typeof window !== 'undefined' && !!window.consumerapp;
 
+/**
+ * The SuperApp may inject `window.consumerapp` a moment after the page starts, so a
+ * check at first render can wrongly say "normal browser". Waits up to `timeoutMs`.
+ */
+let detection: Promise<boolean> | null = null;
+export function waitForSuperApp(timeoutMs = 2000): Promise<boolean> {
+  if (isInSuperApp()) return Promise.resolve(true);
+  // only the first call waits; later ones reuse its answer
+  return (detection ??= new Promise((resolve) => {
+    const started = Date.now();
+    const timer = setInterval(() => {
+      if (isInSuperApp() || Date.now() - started >= timeoutMs) {
+        clearInterval(timer);
+        resolve(isInSuperApp());
+      }
+    }, 100);
+  }));
+}
+
 export function requestTelebirrAuthToken(timeoutMs = 8000): Promise<string | null> {
   const appId = import.meta.env.VITE_TELEBIRR_MINIAPP_ID;
   if (!isInSuperApp() || !appId) return Promise.resolve(null);

@@ -1,4 +1,4 @@
-import { isInSuperApp, requestTelebirrAuthToken } from './telebirr-bridge';
+import { isInSuperApp, requestTelebirrAuthToken, waitForSuperApp } from './telebirr-bridge';
 import type { User } from './types';
 
 export const API_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:4000/api';
@@ -26,6 +26,11 @@ export function authHeaders(): Record<string, string> {
 
 export function clearSession() {
   bearer = null;
+}
+
+/** Keeps a login's token for the Bearer header (WebViews that drop the session cookie). */
+export function setSessionToken(token: string | null | undefined) {
+  bearer = token ?? null;
 }
 
 async function request<T>(path: string, opts: Options): Promise<T> {
@@ -88,7 +93,8 @@ export async function api<T>(path: string, opts: Options = {}): Promise<T> {
     // retried once — the customer is never sent to the phone/OTP login there. Login and
     // logout routes themselves are left alone (except /auth/me, the session check).
     const isAuthRoute = path.startsWith('/auth/') && path !== '/auth/me';
-    if (!(e instanceof ApiError) || e.status !== 401 || isAuthRoute || !isInSuperApp()) throw e;
+    if (!(e instanceof ApiError) || e.status !== 401 || isAuthRoute) throw e;
+    if (!isInSuperApp() && !(await waitForSuperApp())) throw e;
     const user = await telebirrSignIn().catch(() => null);
     if (!user) throw e;
     return request<T>(path, opts);

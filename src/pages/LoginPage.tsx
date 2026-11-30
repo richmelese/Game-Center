@@ -1,14 +1,14 @@
 import { Smartphone } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { AppShell, ErrorNote } from '@/components/AppShell';
+import { AppShell, ErrorNote, Spinner } from '@/components/AppShell';
 import { JourneyProgress } from '@/components/JourneySteps';
-import { api, telebirrSignIn } from '@/lib/api';
+import { api, setSessionToken, telebirrSignIn } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
-import { isInSuperApp } from '@/lib/telebirr-bridge';
+import { isInSuperApp, waitForSuperApp } from '@/lib/telebirr-bridge';
 import type { User } from '@/lib/types';
 
-type Session = { user: User };
+type Session = { user: User; accessToken?: string };
 
 function safeNext(next: string | null) {
   return next && next.startsWith('/') && !next.startsWith('//') ? next : '/';
@@ -32,7 +32,11 @@ export default function LoginPage() {
   }, [ready, user, next, navigate]);
 
   // Inside the telebirr SuperApp the only login is telebirr's own token — no phone/OTP form.
-  const inSuperApp = isInSuperApp();
+  // null = still finding out (the SuperApp can inject its bridge a moment after load).
+  const [inSuperApp, setInSuperApp] = useState<boolean | null>(isInSuperApp() || null);
+  useEffect(() => {
+    if (inSuperApp === null) waitForSuperApp().then(setInSuperApp);
+  }, [inSuperApp]);
   const signInWithTelebirr = useCallback(() => {
     setBusy(true);
     setError('');
@@ -71,12 +75,21 @@ export default function LoginPage() {
     setError('');
     try {
       const s = await api<Session>('/auth/otp/verify', { body: { phone, code } });
+      setSessionToken(s.accessToken);
       signIn(s.user);
       navigate(next, { replace: true });
     } catch (err) {
       setError((err as Error).message);
       setBusy(false);
     }
+  }
+
+  if (inSuperApp === null) {
+    return (
+      <AppShell title="Log in">
+        <Spinner label="Loading…" />
+      </AppShell>
+    );
   }
 
   if (inSuperApp) {
