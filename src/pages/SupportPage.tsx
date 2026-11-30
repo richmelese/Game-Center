@@ -1,5 +1,6 @@
 import { LifeBuoy } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { AppShell, ErrorNote } from '@/components/AppShell';
 import { api } from '@/lib/api';
 import { dateTime } from '@/lib/format';
@@ -106,6 +107,9 @@ export default function SupportPage() {
           </li>
         ))}
       </ul>
+      <Link to="/debug" className="mt-8 block text-center text-xs text-slate-400 underline">
+        Diagnostics
+      </Link>
     </AppShell>
   );
 }

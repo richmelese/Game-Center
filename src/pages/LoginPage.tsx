@@ -1,6 +1,6 @@
 import { Smartphone } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { AppShell, ErrorNote, Spinner } from '@/components/AppShell';
 import { JourneyProgress } from '@/components/JourneySteps';
 import { api, setSessionToken, telebirrSignIn } from '@/lib/api';
@@ -181,6 +181,9 @@ export default function LoginPage() {
         )}
         {error && <div className="mt-3"><ErrorNote message={error} /></div>}
       </div>
+      <Link to="/debug" className="mt-6 block text-center text-xs text-slate-400 underline">
+        Diagnostics
+      </Link>
     </AppShell>
   );
 }
