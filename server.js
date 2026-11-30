@@ -6,17 +6,31 @@ import { readFile } from 'node:fs/promises';
 import { extname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const DIST = join(fileURLToPath(new URL('.', import.meta.url)), 'dist');
+const ROOT = fileURLToPath(new URL('.', import.meta.url));
+const DIST = join(ROOT, 'dist');
+
+// Read the same .env the build used (VITE_API_URL, VITE_GAMES_BASE_URL, FRAME_ANCESTORS),
+// so the security headers name the real API/games hosts instead of the localhost defaults.
+// Variables already set in the environment win. Needs Node 20.12+; skipped if no .env.
+try {
+  process.loadEnvFile(join(ROOT, '.env'));
+} catch {
+  /* no .env file, or an older Node without loadEnvFile — keep the environment as is */
+}
 const PORT = Number(process.env.PORT) || 3000;
 const isDev = process.env.NODE_ENV !== 'production';
 
 const apiOrigin = new URL(process.env.VITE_API_URL ?? 'http://localhost:4000/api').origin;
 const gamesOrigin = new URL(process.env.VITE_GAMES_BASE_URL ?? 'http://localhost:8642').origin;
 
+// Who may show this site inside a frame. 'none' blocks clickjacking, but a host app that
+// embeds the page (e.g. a SuperApp H5 container) needs its origin listed here, space-separated.
+const frameAncestors = process.env.FRAME_ANCESTORS?.trim() || "'none'";
+
 /**
  * Content-Security-Policy: scripts and styles only from this site, API calls only to the
  * teleGame API, game frames and pictures only from the game suppliers, and the site itself
- * cannot be framed by other sites (clickjacking).
+ * can only be framed by FRAME_ANCESTORS (clickjacking).
  */
 const csp = [
   "default-src 'self'",
@@ -26,7 +40,7 @@ const csp = [
   "font-src 'self' data:",
   `connect-src 'self' ${apiOrigin}`,
   `frame-src https://muen-web.tmofamily.com ${gamesOrigin}`,
-  "frame-ancestors 'none'",
+  `frame-ancestors ${frameAncestors}`,
   "form-action 'self'",
   "base-uri 'self'",
   "object-src 'none'",
@@ -34,7 +48,8 @@ const csp = [
 
 const SECURITY_HEADERS = {
   'Content-Security-Policy': csp,
-  'X-Frame-Options': 'DENY',
+  // the old header only knows DENY/SAMEORIGIN; frame-ancestors above replaces it when set
+  ...(frameAncestors === "'none'" ? { 'X-Frame-Options': 'DENY' } : {}),
   'X-Content-Type-Options': 'nosniff',
   'Referrer-Policy': 'strict-origin-when-cross-origin',
   'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), payment=()',
