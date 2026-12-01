@@ -1,18 +1,31 @@
 /**
  * telebirr SuperApp mini-app bridge.
- * Inside the SuperApp the H5 page asks the host app for an auth token, which the backend
+ * Inside the SuperApp the page asks the host app for an auth token, which the backend
  * exchanges for the customer's identity (POST /auth/telebirr). Outside the SuperApp
  * (normal browser) this resolves to null and the customer logs in with a phone OTP.
- * The exact bridge contract must be confirmed during telebirr onboarding (proposal 4.2).
+ *
+ * Two hosts are supported:
+ * - Macle (DSL) mini app package — what Guba Game Center ships as. The page runs from
+ *   file:// with a "hwminiapp" user agent and calls
+ *   `window.ma.native('getMiniAppToken', { appId: <merchant app id> })` → `{ token }`
+ *   (telebirr Mini App Development Guide, "MiniAPP Get Access Token").
+ * - H5 page opened by the SuperApp: `window.consumerapp.evaluate(js_fun_h5GetAccessToken)`.
  */
+type MaNative = (name: string, params?: Record<string, unknown>) => Promise<{ token?: string } | null>;
+
 declare global {
   interface Window {
     consumerapp?: { evaluate: (payload: string) => void };
     handleinitDataCallback?: (data: string) => void;
+    ma?: { native?: MaNative };
   }
 }
 
-export const isInSuperApp = () => typeof window !== 'undefined' && !!window.consumerapp;
+/** The Macle mini app container identifies itself in the user agent. */
+const isMiniAppUserAgent = () => typeof navigator !== 'undefined' && /hwminiapp/i.test(navigator.userAgent);
+
+export const isInSuperApp = () =>
+  typeof window !== 'undefined' && (!!window.consumerapp || !!window.ma?.native || isMiniAppUserAgent());
 
 /**
  * The SuperApp may inject `window.consumerapp` a moment after the page starts, so a
@@ -33,9 +46,53 @@ export function waitForSuperApp(timeoutMs = 2000): Promise<boolean> {
   }));
 }
 
-export function requestTelebirrAuthToken(timeoutMs = 8000): Promise<string | null> {
+/** Resolves with `get()`'s value once it is truthy, or null after `timeoutMs`. */
+function waitFor<T>(get: () => T | null | undefined, timeoutMs: number): Promise<T | null> {
+  return new Promise((resolve) => {
+    const started = Date.now();
+    const tick = () => {
+      const v = get();
+      if (v) return resolve(v);
+      if (Date.now() - started >= timeoutMs) return resolve(null);
+      setTimeout(tick, 100);
+    };
+    tick();
+  });
+}
+
+/**
+ * Gets the user's telebirr access token from the host app. Throws with a readable reason
+ * when the host app refuses, so the login screen can show why.
+ */
+export async function requestTelebirrAuthToken(timeoutMs = 8000): Promise<string | null> {
+  if (!isInSuperApp()) return null;
+
+  // Macle mini app: window.ma.native('getMiniAppToken'), keyed by the MERCHANT app id.
+  const native = await waitFor(() => window.ma?.native, window.consumerapp ? 0 : 3000);
+  if (native) {
+    const appId = import.meta.env.VITE_TELEBIRR_MERCHANT_APP_ID;
+    if (!appId) throw new Error('This build has no VITE_TELEBIRR_MERCHANT_APP_ID');
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      const resp = await Promise.race([
+        native.call(window.ma, 'getMiniAppToken', { appId }),
+        new Promise<never>((_, reject) => {
+          timer = setTimeout(() => reject(new Error('telebirr did not answer in time')), timeoutMs);
+        }),
+      ]);
+      return resp?.token ?? null;
+    } catch (e) {
+      const reason = e instanceof Error ? e.message : typeof e === 'string' ? e : JSON.stringify(e);
+      throw new Error(`telebirr getMiniAppToken failed: ${reason}`);
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  // H5 page in the SuperApp: consumerapp bridge, keyed by the mini app id.
+  if (!window.consumerapp) throw new Error('telebirr sign-in is not available here (no window.ma or consumerapp)');
   const appId = import.meta.env.VITE_TELEBIRR_MINIAPP_ID;
-  if (!isInSuperApp() || !appId) return Promise.resolve(null);
+  if (!appId) return null;
   return new Promise((resolve) => {
     const timer = setTimeout(() => resolve(null), timeoutMs);
     window.handleinitDataCallback = (data: string) => {

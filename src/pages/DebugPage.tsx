@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { AppShell } from '@/components/AppShell';
 import { API_URL } from '@/lib/api';
-import { isInSuperApp, waitForSuperApp } from '@/lib/telebirr-bridge';
+import { isInSuperApp, requestTelebirrAuthToken, waitForSuperApp } from '@/lib/telebirr-bridge';
 
 /**
  * Open at /#/debug inside the telebirr SuperApp to see what the host app provides
@@ -34,10 +34,20 @@ export default function DebugPage() {
         cookieCheck = `error: ${(e as Error).message}`;
       }
 
+      const vln = (window as unknown as Record<string, unknown>).viewLayerNative;
+      const describe = (o: unknown) =>
+        o && typeof o === 'object'
+          ? Object.keys(o as object).concat(Object.getOwnPropertyNames(Object.getPrototypeOf(o) ?? {})).filter((k) => k !== 'constructor').join(', ') || '(no keys)'
+          : typeof o;
+
       setRows([
-        ['consumerapp at load', String(atLoad)],
-        ['consumerapp after 3s', String(afterWait)],
-        ['mini-app id built in', import.meta.env.VITE_TELEBIRR_MINIAPP_ID ? 'yes' : 'NO'],
+        ['telebirr host detected at load', String(atLoad)],
+        ['telebirr host detected after 3s', String(afterWait)],
+        ['window.ma', typeof window.ma],
+        ['window.ma.native', typeof window.ma?.native],
+        ['window.consumerapp', typeof window.consumerapp],
+        ['viewLayerNative', describe(vln)],
+        ['merchant app id built in', import.meta.env.VITE_TELEBIRR_MERCHANT_APP_ID ? 'yes' : 'NO'],
         ['user agent', navigator.userAgent],
         ['cookies enabled', String(navigator.cookieEnabled)],
         ['/auth/me', cookieCheck],
@@ -47,8 +57,26 @@ export default function DebugPage() {
     })();
   }, []);
 
+  const [tokenTest, setTokenTest] = useState('');
+  async function testToken() {
+    setTokenTest('asking telebirr…');
+    try {
+      const t = await requestTelebirrAuthToken();
+      // never show the token itself, only whether one came back
+      setTokenTest(t ? `OK: got a token (${t.length} characters)` : 'no token returned');
+    } catch (e) {
+      setTokenTest(`error: ${(e as Error).message}`);
+    }
+  }
+
   return (
     <AppShell title="Diagnostics">
+      <div className="card mt-4 p-4">
+        <button className="btn-primary w-full" onClick={testToken}>
+          Test telebirr token
+        </button>
+        {tokenTest && <p className="mt-2 break-all text-xs text-slate-700">{tokenTest}</p>}
+      </div>
       <div className="card mt-4 p-4">
         <dl className="space-y-3 text-xs">
           {rows.map(([k, v]) => (

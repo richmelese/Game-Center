@@ -1,5 +1,5 @@
 import { Smartphone } from 'lucide-react';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { AppShell, ErrorNote, Spinner } from '@/components/AppShell';
 import { JourneyProgress } from '@/components/JourneySteps';
@@ -50,8 +50,13 @@ export default function LoginPage() {
       .finally(() => setBusy(false));
   }, [signIn, navigate, next]);
 
+  // run the telebirr sign-in once on arrival (not again after "Use phone number instead")
+  const triedTelebirr = useRef(false);
   useEffect(() => {
-    if (inSuperApp) signInWithTelebirr();
+    if (inSuperApp && !triedTelebirr.current) {
+      triedTelebirr.current = true;
+      signInWithTelebirr();
+    }
   }, [inSuperApp, signInWithTelebirr]);
 
   async function sendCode(e: React.FormEvent) {
@@ -104,11 +109,22 @@ export default function LoginPage() {
           </h1>
           {error && <div className="mt-3 text-left"><ErrorNote message={error} /></div>}
           {!busy && (
-            <button className="btn-primary mt-5 w-full" onClick={signInWithTelebirr}>
-              Try again
-            </button>
+            <>
+              <button className="btn-primary mt-5 w-full" onClick={signInWithTelebirr}>
+                Try again
+              </button>
+              {/* fallback so nobody is locked out if the host app gives no token */}
+              {error && (
+                <button className="btn-ghost mt-2 w-full" onClick={() => setInSuperApp(false)}>
+                  Use phone number instead
+                </button>
+              )}
+            </>
           )}
         </div>
+        <Link to="/debug" className="mt-6 block text-center text-xs text-slate-400 underline">
+          Diagnostics
+        </Link>
       </AppShell>
     );
   }
