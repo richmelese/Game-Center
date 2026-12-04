@@ -1,0 +1,17 @@
+{
+  "type": "legacy",
+  "entryPagePath": "index.html",
+  "pages": [
+    "index.html"
+  ],
+  "page": {},
+  "global": {
+    "window": {
+      "navigationBarBackgroundColor": "#8dc63f",
+      "navigationBarTitleText": "Game Center",
+      "backgroundTextStyle": "light",
+      "navigationBarTextStyle": "white",
+      "capsuleTheme": "light"
+    }
+  }
+}

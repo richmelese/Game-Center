@@ -5,7 +5,7 @@ import { AppShell, ErrorNote, Spinner } from '@/components/AppShell';
 import { GameArt } from '@/components/GameArt';
 import { JourneyProgress } from '@/components/JourneySteps';
 import { api } from '@/lib/api';
-import { isInSuperApp, payWithTelebirrNative } from '@/lib/telebirr-bridge';
+import { isInSuperApp, NativePayUnavailable, payWithTelebirrNative } from '@/lib/telebirr-bridge';
 import { useRequireAuth } from '@/lib/use-require-auth';
 import { coinRuleText, dateTime, etb, PLAN_LABEL, PLAN_PERIOD } from '@/lib/format';
 import type { Game, GameAccess, Plan, TimeCoins } from '@/lib/types';
@@ -39,19 +39,23 @@ export default function GamePage() {
     setBusy(true);
     setError('');
     try {
-      // Prefer the SuperApp's native in-app payment when available; fall back to the
-      // (confirmed-working) web checkout redirect if the native bridge isn't wired yet
-      // or we're not running inside the SuperApp at all.
+      // Inside the mini app pay with telebirr's in-app checkout (ma.native startPay);
+      // fall back to the web checkout redirect if that bridge is missing, or outside
+      // the SuperApp.
       const mode = isInSuperApp() ? 'inApp' : 'web';
-      const r = await api<{ checkoutUrl?: string; nativeRawRequest?: string }>('/payments/checkout', {
-        body: { planId: plan.id, mode },
-      });
+      const r = await api<{ checkoutUrl?: string; nativeRawRequest?: string; merchOrderId?: string }>(
+        '/payments/checkout',
+        { body: { planId: plan.id, mode } },
+      );
       if (mode === 'inApp' && r.nativeRawRequest) {
         try {
           await payWithTelebirrNative(r.nativeRawRequest);
+          // paid or cancelled: the result page shows the order's real status
+          navigate(`/payment/result?order=${encodeURIComponent(r.merchOrderId ?? '')}`);
           return;
-        } catch {
-          // native bridge not wired yet — ask the backend for the web checkout instead
+        } catch (e) {
+          if (!(e instanceof NativePayUnavailable)) throw e;
+          // no in-app bridge here — ask the backend for the web checkout instead
           const web = await api<{ checkoutUrl?: string }>('/payments/checkout', {
             body: { planId: plan.id, mode: 'web' },
           });

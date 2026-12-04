@@ -10,6 +10,21 @@
       content="Play LEMAT TECHNOLOGY PLC games on the telebirr SuperApp Game Center, earn coins and convert them to ETB."
     />
     <title>Game Center · telebirr</title>
+    <!--
+      telebirr Macle JS SDK (developer portal: MiniApp Integration with Supper APP >
+      MiniAPP Get Access Token). It creates window.ma on top of the host's viewLayerNative
+      bridge. Loaded only inside the telebirr mini app: in a normal browser it would still
+      define window.ma and make the site think it runs inside telebirr.
+    -->
+    <script>
+      if (
+        /hwminiapp/i.test(navigator.userAgent) ||
+        window.viewLayerNative ||
+        (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.invoke)
+      ) {
+        document.write('<script src="./js-sdk.min.js"><\/script>');
+      }
+    </script>
   </head>
   <body>
     <div id="root"></div>

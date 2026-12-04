@@ -6,9 +6,10 @@
  *
  * Two hosts are supported:
  * - Macle (DSL) mini app package — what Guba Game Center ships as. The page runs from
- *   file:// with a "hwminiapp" user agent and calls
+ *   file:// with a "hwminiapp" user agent. index.html loads telebirr's js-sdk.min.js there,
+ *   which creates `window.ma`; the page then calls
  *   `window.ma.native('getMiniAppToken', { appId: <merchant app id> })` → `{ token }`
- *   (telebirr Mini App Development Guide, "MiniAPP Get Access Token").
+ *   (developer portal, "MiniApp Integration with Supper APP > MiniAPP Get Access Token").
  * - H5 page opened by the SuperApp: `window.consumerapp.evaluate(js_fun_h5GetAccessToken)`.
  */
 type MaNative = (name: string, params?: Record<string, unknown>) => Promise<{ token?: string } | null>;
@@ -70,6 +71,7 @@ export async function requestTelebirrAuthToken(timeoutMs = 8000): Promise<string
   // Macle mini app: window.ma.native('getMiniAppToken'), keyed by the MERCHANT app id.
   const native = await waitFor(() => window.ma?.native, window.consumerapp ? 0 : 3000);
   if (native) {
+    // telebirr docs: appId is the MERCHANT app id ("your merchant appId").
     const appId = import.meta.env.VITE_TELEBIRR_MERCHANT_APP_ID;
     if (!appId) throw new Error('This build has no VITE_TELEBIRR_MERCHANT_APP_ID');
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -89,17 +91,24 @@ export async function requestTelebirrAuthToken(timeoutMs = 8000): Promise<string
     }
   }
 
-  // H5 page in the SuperApp: consumerapp bridge, keyed by the mini app id.
-  if (!window.consumerapp) throw new Error('telebirr sign-in is not available here (no window.ma or consumerapp)');
-  const appId = import.meta.env.VITE_TELEBIRR_MINIAPP_ID;
-  if (!appId) return null;
+  // H5 page opened by the SuperApp: consumerapp bridge, keyed by the MERCHANT app id
+  // (telebirr docs, "H5 Integration with Supper APP > H5 Get Access Token", and their
+  // autoLoginDemo). The docs page spells the key appId and the demo appid, so both are sent.
+  if (!window.consumerapp)
+    throw new Error(
+      'telebirr sign-in is not available here (no window.ma or consumerapp). The SuperApp must open Game Center as an H5 web page (its https URL) for telebirr login to work.',
+    );
+  const appId = import.meta.env.VITE_TELEBIRR_MERCHANT_APP_ID;
+  if (!appId) throw new Error('This build has no VITE_TELEBIRR_MERCHANT_APP_ID');
   return new Promise((resolve) => {
     const timer = setTimeout(() => resolve(null), timeoutMs);
     window.handleinitDataCallback = (data: string) => {
       clearTimeout(timer);
       try {
+        // telebirr passes the access token itself (per its docs); some hosts wrap it in JSON
         const parsed = JSON.parse(data);
-        resolve(parsed?.token ?? parsed?.authToken ?? null);
+        if (parsed && typeof parsed === 'object') resolve(parsed.token ?? parsed.authToken ?? parsed.accessToken ?? parsed.access_token ?? null);
+        else resolve(typeof data === 'string' && data ? data : null);
       } catch {
         resolve(typeof data === 'string' && data ? data : null);
       }
@@ -107,25 +116,35 @@ export async function requestTelebirrAuthToken(timeoutMs = 8000): Promise<string
     window.consumerapp!.evaluate(
       JSON.stringify({
         functionName: 'js_fun_h5GetAccessToken',
-        params: { appid: appId, functionCallBackName: 'handleinitDataCallback' },
+        params: { appId, appid: appId, functionCallBackName: 'handleinitDataCallback' },
       }),
     );
   });
 }
 
+/** The in-app pay bridge is not there (not in the mini app, or the SDK did not load). */
+export class NativePayUnavailable extends Error {}
+
 /**
- * telebirr SuperApp native in-app payment bridge (trade_type InApp).
- *
- * NOT YET WIRED: unlike requestTelebirrAuthToken above, no reference implementation for
- * the native pay call exists yet — the bridge function name and its parameter shape are
- * both unconfirmed. This throws until it's filled in from telebirr's native payment SDK
- * docs; callers should catch it and fall back to the web H5 checkout, which is confirmed
- * working end to end against telebirr's sandbox.
+ * telebirr in-app payment inside the mini app (trade_type InApp), per the developer portal,
+ * "MiniApp Integration with Supper APP > Start Pay Order":
+ *   window.ma.native("startPay", { rawRequest, bussinessType: "BuyGoods" }) → { resultCode }
+ * resultCode "1" means paid. rawRequest comes from the backend (/payments/checkout, mode
+ * inApp). Access is granted only by telebirr's server notification, so callers show the
+ * order's status page afterwards whatever this returns.
  */
-export function payWithTelebirrNative(_nativeRawRequest: string): Promise<void> {
-  return Promise.reject(
-    new Error(
-      'payWithTelebirrNative is not implemented — needs the SuperApp native pay bridge function name and parameters from telebirr’s SDK docs',
-    ),
-  );
+export async function payWithTelebirrNative(rawRequest: string): Promise<{ paid: boolean }> {
+  const native = window.ma?.native;
+  if (!native) throw new NativePayUnavailable('telebirr in-app payment is not available here');
+  let res: { resultCode?: string | number } | null;
+  try {
+    res = (await native.call(window.ma, 'startPay', {
+      rawRequest,
+      bussinessType: 'BuyGoods', // spelled this way in telebirr's API
+    })) as { resultCode?: string | number } | null;
+  } catch (e) {
+    const reason = e instanceof Error ? e.message : typeof e === 'string' ? e : JSON.stringify(e);
+    throw new Error(`telebirr payment was not completed: ${reason}`);
+  }
+  return { paid: String(res?.resultCode) === '1' };
 }
