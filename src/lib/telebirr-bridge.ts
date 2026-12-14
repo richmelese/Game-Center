@@ -96,7 +96,7 @@ export async function requestTelebirrAuthToken(timeoutMs = 8000): Promise<string
   // autoLoginDemo). The docs page spells the key appId and the demo appid, so both are sent.
   if (!window.consumerapp)
     throw new Error(
-      'telebirr sign-in is not available here (no window.ma or consumerapp). The SuperApp must open Game Center as an H5 web page (its https URL) for telebirr login to work.',
+      'telebirr sign-in is not available here (no window.ma or consumerapp). The SuperApp must open Play2Win as an H5 web page (its https URL) for telebirr login to work.',
     );
   const appId = import.meta.env.VITE_TELEBIRR_MERCHANT_APP_ID;
   if (!appId) throw new Error('This build has no VITE_TELEBIRR_MERCHANT_APP_ID');

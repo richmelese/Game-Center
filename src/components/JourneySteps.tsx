@@ -2,7 +2,7 @@ import { Check } from 'lucide-react';
 
 /** The Customer Journey from the RFP response, section 2.2 — in order, word for word. */
 const JOURNEY = [
-  { short: 'Open', text: 'Customer opens telebirr Game Center.' },
+  { short: 'Open', text: 'Customer opens Play2Win in telebirr.' },
   { short: 'Choose', text: 'Customer discovers/selects an available game.' },
   { short: 'Subscribe', text: 'Customer completes the applicable purchase/subscription flow where the game is monetized.' },
   { short: 'Pay', text: 'Payment is processed through the approved telebirr/payment integration.' },

@@ -185,7 +185,7 @@ export default function PlayPage() {
             </>
           )}
           <Link to="/" className="mt-3 block text-sm font-medium text-brand-600">
-            Back to Game Center
+            Back to Play2Win
           </Link>
         </div>
       </div>

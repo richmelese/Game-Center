@@ -196,7 +196,7 @@ function GamesTab({ onAuthError, search = '' }: TabProps & { search?: string }) 
             </div>
             <label className="ml-auto flex items-center gap-2 text-sm font-medium text-slate-700">
               <input type="checkbox" className="h-4 w-4" checked={g.isActive} onChange={(e) => patch(`/admin/games/${g.id}`, { isActive: e.target.checked })} />
-              Listed in Game Center
+              Listed in Play2Win
             </label>
           </div>
           <CoinSettings game={g} onPatch={(body) => patch(`/admin/games/${g.id}`, body)} onAuthError={onAuthError} onError={setError} />

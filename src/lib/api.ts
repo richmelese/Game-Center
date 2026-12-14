@@ -46,7 +46,7 @@ async function request<T>(path: string, opts: Options): Promise<T> {
       body: opts.body ? JSON.stringify(opts.body) : undefined,
     });
   } catch {
-    throw new ApiError('Cannot reach the Game Center. Check your connection and try again.', 0);
+    throw new ApiError('Cannot reach Play2Win. Check your connection and try again.', 0);
   }
   if (!res.ok) {
     let message = `Request failed (${res.status})`;

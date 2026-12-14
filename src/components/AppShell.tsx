@@ -25,7 +25,7 @@ export function AppShell({ children, title }: { children: React.ReactNode; title
             <Gamepad2 className="h-5 w-5" aria-hidden />
           </span>
           <span className="min-w-0 leading-tight">
-            <span className="block truncate text-lg font-semibold">{title ?? 'Game Center'}</span>
+            <span className="block truncate text-lg font-semibold">{title ?? 'Play2Win'}</span>
             <span className="block text-[11px] text-white/85">by LEMAT · on telebirr</span>
           </span>
         </Link>

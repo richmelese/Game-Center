@@ -75,7 +75,7 @@ export function AdminShell<T extends string>({
         <Gamepad2 className="h-6 w-6" aria-hidden />
       </span>
       <span className="leading-tight">
-        <span className="block text-base font-bold text-white">Game Center</span>
+        <span className="block text-base font-bold text-white">Play2Win</span>
         <span className="block text-xs text-white/90">LEMAT Technology · Admin</span>
       </span>
     </div>
@@ -268,7 +268,7 @@ export function AdminShell<T extends string>({
               </h1>
               <p className="mt-1 flex items-center gap-2 text-sm text-slate-500">
                 <span className="h-2 w-2 rounded-full bg-leaf-500 ring-4 ring-leaf-500/15" aria-hidden />
-                {todayLabel()} · telebirr SuperApp Game Center
+                {todayLabel()} · Play2Win on telebirr
               </p>
             </div>
             <div className="flex w-full items-center gap-2 sm:ml-auto sm:w-auto">
@@ -293,7 +293,7 @@ export function AdminShell<T extends string>({
                 rel="noreferrer"
                 className="btn h-10 shrink-0 whitespace-nowrap rounded-xl bg-gradient-to-r from-leaf-600 to-leaf-700 px-4 py-0 text-white shadow-md shadow-leaf-700/25 hover:from-leaf-700 hover:to-leaf-800"
               >
-                <ExternalLink className="h-4 w-4" aria-hidden /> Open Game Center
+                <ExternalLink className="h-4 w-4" aria-hidden /> Open Play2Win
               </a>
             </div>
           </div>
